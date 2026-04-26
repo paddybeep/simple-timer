@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #1a1a1a;
+      --accent: #6ee7b7;
+      --accent2: #818cf8;
+      --text: #f0f0f0;
+      --muted: #555;
+      --danger: #f87171;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 0;
+    }
+
+    h1 {
+      font-size: 0.75rem;
+      letter-spacing: 0.3em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 48px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 2px;
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 48px;
+    }
+
+    .tab {
+      padding: 8px 24px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab.active {
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* ===== STOPWATCH ===== */
+    #stopwatch, #countdown {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 40px;
+    }
+
+    #stopwatch.visible, #countdown.visible { display: flex; }
+
+    .time-display {
+      font-size: clamp(4rem, 12vw, 7rem);
+      font-weight: 200;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      transition: color 0.3s;
+    }
+
+    .time-display .ms {
+      font-size: 0.45em;
+      color: var(--muted);
+    }
+
+    .laps {
+      max-height: 180px;
+      overflow-y: auto;
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--surface) transparent;
+    }
+
+    .lap-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      animation: fadeIn 0.15s ease;
+    }
+
+    .lap-item span:last-child { color: var(--text); }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ===== COUNTDOWN ===== */
+    .time-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .time-input-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .time-input-group label {
+      font-size: 0.6rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+    }
+
+    .time-input-group input {
+      width: 72px;
+      background: var(--surface);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 2rem;
+      font-weight: 200;
+      text-align: center;
+      padding: 8px 4px;
+      transition: border-color 0.15s;
+      -moz-appearance: textfield;
+    }
+
+    .time-input-group input::-webkit-outer-spin-button,
+    .time-input-group input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .time-input-group input:focus {
+      outline: none;
+      border-color: var(--accent2);
+    }
+
+    .colon {
+      font-size: 2rem;
+      font-weight: 200;
+      color: var(--muted);
+      margin-top: -12px;
+    }
+
+    .countdown-display {
+      font-size: clamp(4rem, 12vw, 7rem);
+      font-weight: 200;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-ring {
+      position: relative;
+      width: 200px;
+      height: 200px;
+    }
+
+    .progress-ring svg {
+      transform: rotate(-90deg);
+    }
+
+    .progress-ring .track {
+      fill: none;
+      stroke: var(--surface);
+      stroke-width: 3;
+    }
+
+    .progress-ring .fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.3s;
+    }
+
+    .progress-ring .center-time {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 2.2rem;
+      font-weight: 200;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 50%;
+      width: 56px;
+      height: 56px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn:active { transform: scale(0.93); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--muted);
+    }
+
+    .btn:disabled { opacity: 0.3; cursor: default; }
+
+    .alarm-flash {
+      animation: flash 0.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes flash {
+      from { color: var(--text); }
+      to { color: var(--accent); }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Timer</h1>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('stopwatch')">Stopwatch</button>
+  <button class="tab" onclick="switchTab('countdown')">Countdown</button>
+</div>
+
+<!-- STOPWATCH -->
+<section id="stopwatch" class="visible">
+  <div class="time-display">
+    <span id="sw-display">00:00</span><span class="ms">.<span id="sw-ms">00</span></span>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" id="sw-lap-btn" onclick="swLap()" disabled title="Lap">◎</button>
+    <button class="btn btn-primary" id="sw-start-btn" onclick="swToggle()" title="Start">▶</button>
+    <button class="btn btn-secondary" id="sw-reset-btn" onclick="swReset()" disabled title="Reset">↺</button>
+  </div>
+  <div class="laps" id="laps"></div>
+</section>
+
+<!-- COUNTDOWN -->
+<section id="countdown">
+  <div class="time-inputs" id="cd-inputs">
+    <div class="time-input-group">
+      <label>H</label>
+      <input type="number" id="cd-h" min="0" max="99" value="0" oninput="clampInput(this,99)">
+    </div>
+    <span class="colon">:</span>
+    <div class="time-input-group">
+      <label>M</label>
+      <input type="number" id="cd-m" min="0" max="59" value="5" oninput="clampInput(this,59)">
+    </div>
+    <span class="colon">:</span>
+    <div class="time-input-group">
+      <label>S</label>
+      <input type="number" id="cd-s" min="0" max="59" value="0" oninput="clampInput(this,59)">
+    </div>
+  </div>
+
+  <div class="progress-ring" id="cd-ring" style="display:none">
+    <svg width="200" height="200" viewBox="0 0 200 200">
+      <circle class="track" cx="100" cy="100" r="88"/>
+      <circle class="fill" id="cd-arc" cx="100" cy="100" r="88"
+        stroke-dasharray="553" stroke-dashoffset="0"/>
+    </svg>
+    <div class="center-time" id="cd-ring-time">00:00</div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-danger" id="cd-reset-btn" onclick="cdReset()" disabled title="Reset">✕</button>
+    <button class="btn btn-primary" id="cd-start-btn" onclick="cdToggle()" title="Start">▶</button>
+  </div>
+</section>
+
+<script>
+// ─── Stopwatch ───────────────────────────────────────────────────────────────
+let swRunning = false, swElapsed = 0, swStart = 0, swTick = null, lapCount = 0, lastLapElapsed = 0;
+
+function swToggle() {
+  if (swRunning) {
+    clearInterval(swTick);
+    swElapsed += Date.now() - swStart;
+    swRunning = false;
+    document.getElementById('sw-start-btn').textContent = '▶';
+    document.getElementById('sw-reset-btn').disabled = false;
+    document.getElementById('sw-lap-btn').disabled = true;
+  } else {
+    swStart = Date.now();
+    swRunning = true;
+    swTick = setInterval(swRender, 30);
+    document.getElementById('sw-start-btn').textContent = '⏸';
+    document.getElementById('sw-reset-btn').disabled = true;
+    document.getElementById('sw-lap-btn').disabled = false;
+  }
+}
+
+function swRender() {
+  const t = swElapsed + (swRunning ? Date.now() - swStart : 0);
+  const ms = Math.floor((t % 1000) / 10);
+  const s = Math.floor(t / 1000) % 60;
+  const m = Math.floor(t / 60000) % 60;
+  const h = Math.floor(t / 3600000);
+  document.getElementById('sw-display').textContent =
+    h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  document.getElementById('sw-ms').textContent = pad(ms);
+}
+
+function swLap() {
+  const t = swElapsed + Date.now() - swStart;
+  const diff = t - lastLapElapsed;
+  lastLapElapsed = t;
+  lapCount++;
+  const el = document.createElement('div');
+  el.className = 'lap-item';
+  el.innerHTML = `<span>Lap ${lapCount}</span><span>${formatTime(diff)}</span>`;
+  const laps = document.getElementById('laps');
+  laps.prepend(el);
+}
+
+function swReset() {
+  swElapsed = 0; lapCount = 0; lastLapElapsed = 0;
+  document.getElementById('laps').innerHTML = '';
+  document.getElementById('sw-reset-btn').disabled = true;
+  document.getElementById('sw-lap-btn').disabled = true;
+  swRender();
+}
+
+// ─── Countdown ───────────────────────────────────────────────────────────────
+let cdRunning = false, cdRemaining = 0, cdTotal = 0, cdStart = 0, cdTick = null;
+const CIRCUMFERENCE = 2 * Math.PI * 88;
+
+function cdToggle() {
+  if (cdRunning) {
+    clearInterval(cdTick);
+    cdRemaining -= Date.now() - cdStart;
+    cdRunning = false;
+    document.getElementById('cd-start-btn').textContent = '▶';
+  } else {
+    if (cdRemaining <= 0) {
+      const h = parseInt(document.getElementById('cd-h').value) || 0;
+      const m = parseInt(document.getElementById('cd-m').value) || 0;
+      const s = parseInt(document.getElementById('cd-s').value) || 0;
+      cdTotal = (h * 3600 + m * 60 + s) * 1000;
+      if (cdTotal <= 0) return;
+      cdRemaining = cdTotal;
+    }
+    showCdRing();
+    cdStart = Date.now();
+    cdRunning = true;
+    cdTick = setInterval(cdRender, 100);
+    document.getElementById('cd-start-btn').textContent = '⏸';
+    document.getElementById('cd-reset-btn').disabled = false;
+  }
+}
+
+function cdRender() {
+  const left = cdRemaining - (Date.now() - cdStart);
+  if (left <= 0) {
+    clearInterval(cdTick);
+    cdRunning = false;
+    cdRemaining = 0;
+    updateCdDisplay(0);
+    document.getElementById('cd-start-btn').textContent = '▶';
+    document.getElementById('cd-ring-time').classList.add('alarm-flash');
+    return;
+  }
+  updateCdDisplay(left);
+}
+
+function updateCdDisplay(ms) {
+  const s = Math.ceil(ms / 1000);
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor(s % 3600 / 60);
+  const ss = s % 60;
+  const label = hh > 0 ? `${pad(hh)}:${pad(mm)}:${pad(ss)}` : `${pad(mm)}:${pad(ss)}`;
+  document.getElementById('cd-ring-time').textContent = label;
+  const frac = cdTotal > 0 ? ms / cdTotal : 0;
+  const offset = CIRCUMFERENCE * (1 - frac);
+  const arc = document.getElementById('cd-arc');
+  arc.style.strokeDashoffset = offset;
+  arc.style.stroke = frac < 0.2 ? 'var(--danger)' : 'var(--accent)';
+}
+
+function cdReset() {
+  clearInterval(cdTick);
+  cdRunning = false; cdRemaining = 0; cdTotal = 0;
+  document.getElementById('cd-start-btn').textContent = '▶';
+  document.getElementById('cd-reset-btn').disabled = true;
+  document.getElementById('cd-ring').style.display = 'none';
+  document.getElementById('cd-inputs').style.display = 'flex';
+  document.getElementById('cd-ring-time').classList.remove('alarm-flash');
+}
+
+function showCdRing() {
+  document.getElementById('cd-inputs').style.display = 'none';
+  document.getElementById('cd-ring').style.display = 'block';
+}
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0) === (tab === 'stopwatch'));
+  });
+  document.getElementById('stopwatch').classList.toggle('visible', tab === 'stopwatch');
+  document.getElementById('countdown').classList.toggle('visible', tab === 'countdown');
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function formatTime(ms) {
+  const s = Math.floor(ms / 1000) % 60;
+  const m = Math.floor(ms / 60000) % 60;
+  const h = Math.floor(ms / 3600000);
+  const cs = Math.floor((ms % 1000) / 10);
+  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}.${pad(cs)}`
+               : `${pad(m)}:${pad(s)}.${pad(cs)}`;
+}
+
+function clampInput(el, max) {
+  let v = parseInt(el.value);
+  if (isNaN(v) || v < 0) el.value = 0;
+  else if (v > max) el.value = max;
+}
+</script>
+</body>
+</html>
